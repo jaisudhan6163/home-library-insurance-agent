@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book spine measurement</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>Home library claim intake</h1>
+      <p>Capture evidence during one sweep and export an itemised packet with unknowns routed for review.</p>
+    </header>
+
+    <section class="sweep-panel" aria-label="Claim sweep">
+      <h2>Start a sweep</h2>
+      <div class="form-grid">
+        <label>Country code
+          <input id="country" maxlength="2" placeholder="ISO code (for example, US)">
+        </label>
+        <label>Currency code
+          <input id="currency" maxlength="3" placeholder="ISO code (for example, USD)">
+        </label>
+        <label>Device / camera
+          <input id="deviceName" maxlength="120" placeholder="Browser camera or phone model">
+        </label>
+        <button id="startSweepButton" type="button">Start new sweep</button>
+      </div>
+      <p id="sweepStatus">No sweep active. Country and currency are required.</p>
+    </section>
+
+    <section class="source-controls" aria-label="Video source">
+      <button id="cameraButton" type="button">Use camera</button>
+      <label class="file-button">
+        Open video
+        <input id="videoFile" type="file" accept="video/*">
+      </label>
+      <button id="playButton" type="button" disabled>Pause</button>
+      <span id="sourceStatus">Choose your camera or a video file to begin.</span>
+    </section>
+
+    <section class="results" aria-label="Live capture assistant">
+      <h2>Live capture assistant</h2>
+      <p id="agentSpeech" role="status" aria-live="polite">Start a sweep to begin.</p>
+      <label>Current shelf label<input id="liveShelfLabel" maxlength="100" placeholder="Shelf A"></label>
+      <button id="setLiveShelfButton" type="button" disabled>Set current shelf</button>
+      <button id="voiceButton" type="button" disabled>Start voice corrections</button>
+      <label>Correction text fallback
+        <input id="utteranceText" maxlength="1000" placeholder="For example: now shelf B">
+      </label>
+      <button id="sendUtteranceButton" type="button" disabled>Apply correction</button>
+      <ul id="liveInventory" aria-live="polite"></ul>
+      <p id="voiceStatus">Voice input availability will be detected by your browser.</p>
+    </section>
+
+    <section class="workspace">
+      <div id="videoStage" class="video-stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay" aria-label="Video selection overlay"></canvas>
+        <div id="emptyState">Video feed will appear here</div>
+      </div>
+      <div class="action-controls">
+        <button id="calibrateButton" type="button" disabled>Calibrate A4</button>
+        <button id="scanShelfButton" type="button" disabled>Scan current shelf</button>
+        <button id="measureButton" type="button" disabled>Measure spine</button>
+        <button id="clearButton" type="button">Clear measurements</button>
+        <button id="resetButton" type="button">Reset calibration</button>
+        <button id="downloadButton" type="button">Download CSV</button>
+      </div>
+      <p id="message" role="status" aria-live="polite">
+        Pause on the A4 sheet and calibrate before measuring.
+      </p>
+    </section>
+
+    <section class="results" aria-label="Room dimensions">
+      <h2>Room dimensions</h2>
+      <p>Enter known rectangular-room dimensions. These are reported as user-provided, not camera measurements.</p>
+      <div class="form-grid">
+        <label>Length (m)<input id="roomLength" type="number" min="0.01" step="0.01"></label>
+        <label>Width (m)<input id="roomWidth" type="number" min="0.01" step="0.01"></label>
+        <label>Ceiling height (m)<input id="roomHeight" type="number" min="0.01" step="0.01"></label>
+        <label>Shelved wall area (m²)<input id="shelvedArea" type="number" min="0" step="0.01" value="0"></label>
+        <button id="saveRoomButton" type="button">Save room data</button>
+      </div>
+      <h3>Measure a wall from the current saved frame</h3>
+      <p>Frame one wall with an A4 sheet on its plane. If automatic A4 detection fails, provide its four image points as JSON; provide the wall's four corners in clockwise order.</p>
+      <div class="form-grid">
+        <label>Wall label<input id="wallLabel" maxlength="80" placeholder="Wall A"></label>
+        <label>Room dimension represented
+          <select id="wallOrientation"><option value="length">Length</option><option value="width">Width</option></select>
+        </label>
+        <label>A4 corners fallback (JSON)<input id="wallA4Corners" placeholder="[[x,y],[x,y],[x,y],[x,y]]"></label>
+        <label>Wall corners (JSON)<input id="wallCorners" placeholder="[[x,y],[x,y],[x,y],[x,y]]"></label>
+        <label class="checkbox-label"><input id="wallShelved" type="checkbox"> Wall has shelving</label>
+        <button id="measureWallButton" type="button" disabled>Save measured wall</button>
+      </div>
+      <p id="wallStatus" role="status"></p>
+    </section>
+
+    <section class="results">
+      <h2>Measurements</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Spine</th><th>Frame</th><th>Width (cm)</th><th>Height (cm)</th></tr>
+          </thead>
+          <tbody id="measurementRows">
+            <tr><td class="empty-row" colspan="4">No measurements yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="results">
+      <h2>Review and identify books</h2>
+      <p>Book titles remain unidentified until a person verifies the visible spine text.</p>
+      <div class="form-grid">
+        <label>Measured book<select id="bookSelect"><option value="">No measured books</option></select></label>
+        <label>Title<input id="bookTitle" maxlength="300"></label>
+        <label>Author<input id="bookAuthor" maxlength="300"></label>
+        <label>Edition (if visible/verified)<input id="bookEdition" maxlength="300"></label>
+        <label>ISBN (if visible/verified)<input id="bookIsbn" maxlength="40"></label>
+        <label>Shelf label<input id="bookShelf" maxlength="100" placeholder="Required to scan shelf"></label>
+        <label class="checkbox-label"><input id="bookNeedsAppraisal" type="checkbox"> Rare, signed or antiquarian</label>
+        <button id="confirmBookButton" type="button">Save identity / appraisal status</button>
+        <button id="identifyBookButton" type="button">Look up detected spine text</button>
+      </div>
+      <h3>Sourced book prices</h3>
+      <div class="form-grid">
+        <label>Replacement amount<input id="bookReplacement" type="number" min="0" step="0.01"></label>
+        <label>Replacement source<input id="bookReplacementSource"></label>
+        <label>Replacement URL<input id="bookReplacementUrl" type="url"></label>
+        <label>Replacement retrieved date<input id="bookReplacementDate" type="date"></label>
+        <label>Used amount<input id="bookUsed" type="number" min="0" step="0.01"></label>
+        <label>Used source<input id="bookUsedSource"></label>
+        <label>Used URL<input id="bookUsedUrl" type="url"></label>
+        <label>Used retrieved date<input id="bookUsedDate" type="date"></label>
+        <label>Used condition assumed<input id="bookCondition"></label>
+        <button id="saveBookPriceButton" type="button">Save sourced prices</button>
+      </div>
+    </section>
+
+    <section class="results">
+      <h2>Other room contents</h2>
+      <p>Unknown or unpriced items stay in review; art and portraits require appraisal unless confirmed as a print.</p>
+      <div class="form-grid">
+        <label>Category
+          <select id="itemCategory">
+            <option value="">Choose category</option>
+            <option>Furniture</option><option>Shelving</option><option>Electronics</option>
+            <option>Lighting</option><option>Rug</option><option>Art</option>
+            <option>Portrait</option><option>Decor</option><option>Other</option>
+          </select>
+        </label>
+        <label>Description<input id="itemDescription" maxlength="500"></label>
+        <label>Brand / model<input id="itemBrand" maxlength="200"></label>
+        <label>Width (cm)<input id="itemWidth" type="number" min="0" step="0.1"></label>
+        <label>Height (cm)<input id="itemHeight" type="number" min="0" step="0.1"></label>
+        <label>Depth (cm)<input id="itemDepth" type="number" min="0" step="0.1"></label>
+        <label>Price low<input id="itemPriceLow" type="number" min="0" step="0.01"></label>
+        <label>Price high<input id="itemPriceHigh" type="number" min="0" step="0.01"></label>
+        <label>Price source<input id="itemPriceSource"></label>
+        <label>Price URL<input id="itemPriceUrl" type="url"></label>
+        <label>Price retrieved date<input id="itemPriceDate" type="date"></label>
+        <label class="checkbox-label"><input id="artIsPrint" type="checkbox"> Confirm artwork is a print</label>
+        <button id="addItemButton" type="button">Add item from current frame</button>
+      </div>
+      <div id="otherItems" class="other-items" aria-live="polite"></div>
+    </section>
+
+    <section class="results packet-actions">
+      <h2>Claim packet</h2>
+      <p>Totals are computed from sourced prices. Missing prices and evidence are listed for review.</p>
+      <button id="finishSweepButton" type="button">Finish sweep &amp; build packet</button>
+      <button id="downloadPacketButton" type="button">Download claim_packet.json</button>
+      <button id="openReportButton" type="button">Open HTML report</button>
+      <p id="packetStatus" role="status"></p>
+    </section>
+
+    <aside class="guidance">
+      <strong>Measurement limitation:</strong> A4 calibration is perspective-aware only while the camera and
+      reference plane remain fixed. A single A4 frame cannot calibrate a moving camera sweep. Use an A4 page in portrait orientation,
+      keep the camera fixed, and place the paper on the same flat plane as the book
+      spine faces. Spine width is the thickness dimension; height is the visible face height.
+    </aside>
+  </main>
+</body>
+</html>
